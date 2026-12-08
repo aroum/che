@@ -131,11 +131,7 @@ mod tests {
 		std::fs::create_dir_all(&root).unwrap();
 
 		let run_git = |args: &[&str]| {
-			let status = StdCommand::new("git")
-				.args(args)
-				.current_dir(&root)
-				.status()
-				.expect("run git");
+			let status = StdCommand::new("git").args(args).current_dir(&root).status().expect("run git");
 			assert!(status.success(), "git {args:?} failed");
 		};
 
@@ -175,18 +171,20 @@ mod tests {
 			std::fs::create_dir_all(&legacy_root).unwrap();
 
 			let run_legacy_git = |args: &[&str]| {
-				let status = StdCommand::new("git")
-					.args(args)
-					.current_dir(&legacy_root)
-					.status()
-					.expect("run git");
+				let status =
+					StdCommand::new("git").args(args).current_dir(&legacy_root).status().expect("run git");
 				assert!(status.success(), "git {args:?} failed");
 			};
 
 			run_legacy_git(&["init", "-q"]);
 			std::fs::write(legacy_root.join("target.txt"), b"hello symlink").unwrap();
 			run_legacy_git(&["add", "target.txt"]);
-			run_legacy_git(&["update-index", "--add", "--cacheinfo", &format!("120000,{oid},os_link.txt")]);
+			run_legacy_git(&[
+				"update-index",
+				"--add",
+				"--cacheinfo",
+				&format!("120000,{oid},os_link.txt"),
+			]);
 			std::os::unix::fs::symlink("target.txt", legacy_root.join("os_link.txt")).unwrap();
 
 			Git::materialize(&legacy_root).await.expect("materialize legacy os symlink");
