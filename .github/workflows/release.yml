@@ -66,15 +66,15 @@ jobs:
 
       - name: Package binaries (Windows)
         if: runner.os == 'Windows'
-        shell: powershell
+        shell: bash
         run: |
-          $tagName = $env:GITHUB_REF -replace 'refs/tags/', ''
-          $archiveName = "che-$tagName-${{ matrix.target }}"
-          New-Item -ItemType Directory -Path $archiveName
-          Copy-Item "target/${{ matrix.target }}/release/che.exe" -Destination $archiveName
-          Copy-Item "target/${{ matrix.target }}/release/ch.exe" -Destination $archiveName
-          Copy-Item "README.md", "LICENSE", "CHANGELOG.md" -Destination $archiveName
-          Compress-Archive -Path $archiveName -DestinationPath "${archiveName}.zip"
+          TAG_NAME="${GITHUB_REF#refs/tags/}"
+          ARCHIVE_NAME="che-${TAG_NAME}-${{ matrix.target }}"
+          mkdir -p che
+          cp "target/${{ matrix.target }}/release/che.exe" che/
+          cp "target/${{ matrix.target }}/release/ch.exe" che/
+          cp README.md LICENSE CHANGELOG.md che/
+          7z a -tzip "${ARCHIVE_NAME}.zip" che
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
