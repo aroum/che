@@ -11,7 +11,7 @@ local state = ya.sync(function()
 
 	local current_dir = tostring(cx.active.current.cwd)
 	local opposite_dir = nil
-	local other_idx = cx.active_tab == 1 and 2 or 1
+	local other_idx = cx.tabs.idx == 1 and 2 or 1
 	if cx.tabs[other_idx] and cx.tabs[other_idx].current then
 		opposite_dir = tostring(cx.tabs[other_idx].current.cwd)
 	end
