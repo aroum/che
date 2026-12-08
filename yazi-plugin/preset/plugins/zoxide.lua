@@ -1,7 +1,7 @@
 local M = {}
 
 local state = ya.sync(function(st)
-	local tab = cx.tab
+	local tab = cx.active
 	if tab then
 		return tostring(tab.current.cwd), st.empty
 	end
@@ -14,12 +14,15 @@ function M:setup(opts)
 
 	if opts.update_db then
 		ps.sub("cd", function(body)
-			ya.async(function() Command("zoxide"):arg({ "add", tostring(body.url) }):status() end)
+			local cwd = (body and body.url) or cx.active.current.cwd
+			if cwd then
+				ya.async(function() Command("zoxide"):arg({ "add", tostring(cwd) }):status() end)
+			end
 		end)
 	end
 end
 
-function M:entry(job)
+function M:entry()
 	local cwd, empty = state()
 	if not cwd then
 		return
@@ -46,7 +49,7 @@ function M:entry(job)
 	if not target then
 		ya.notify { title = "Zoxide", content = tostring(err), timeout = 5, level = "error" }
 	elseif target ~= "" then
-		ya.emit("cd", { target, raw = true, scope = job.scope })
+		ya.emit("cd", { target, raw = true })
 	end
 end
 
@@ -92,12 +95,14 @@ end
 ---@param cwd string
 ---@return boolean
 function M.is_empty(cwd)
-	local child <close> = Command("zoxide"):arg({ "query", "-l", "--exclude", cwd }):stdout(Command.PIPED):spawn()
+	local child = Command("zoxide"):arg({ "query", "-l", "--exclude", cwd }):stdout(Command.PIPED):spawn()
 	if not child then
 		return true
 	end
 
-	return not child:read_line()
+	local first = child:read_line()
+	child:start_kill()
+	return not first
 end
 
 ---@param cwd string

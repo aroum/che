@@ -2,11 +2,11 @@ local M = {}
 
 function M:peek(job)
 	local limit = job.area.h
-	local items, err = self.list_archive({ "-p", tostring(job.file.path) }, job.skip, limit)
+	local items, err = self.list_archive({ "-p-", tostring(job.file.path) }, job.skip, limit)
 
 	local first = (#items == 1 and items[1]) or (#items == 0 and M.list_if_only_one(job.file.path))
 	if first and M.should_decompress_tar(job.file, first) then
-		items, err = self.list_compressed_tar({ "-p", tostring(job.file.path) }, job.skip, limit)
+		items, err = self.list_compressed_tar({ "-p-", tostring(job.file.path) }, job.skip, limit)
 	end
 
 	if err then
@@ -108,7 +108,7 @@ end
 ---@return table items
 ---@return Error? err
 function M.list_archive(args, skip, limit)
-	local child = M.spawn_7z { "l", "-ba", "-slt", "-sccUTF-8", "-p-", "-xr!__MACOSX", table.unpack(args) }
+	local child = M.spawn_7z { "l", "-ba", "-slt", "-sccUTF-8", "-xr!__MACOSX", table.unpack(args) }
 	if not child then
 		return {}, Err("Failed to start either `7zz` or `7z`. Do you have 7-zip installed?")
 	end
@@ -127,7 +127,7 @@ end
 ---@return Error? err
 function M.list_compressed_tar(args, skip, limit)
 	local src, dst = M.spawn_7z_piped(
-		{ "x", "-so", "-p-", table.unpack(args) },
+		{ "x", "-so", table.unpack(args) },
 		{ "l", "-ba", "-slt", "-ttar", "-sccUTF-8", "-p-", "-xr!__MACOSX", "-si" }
 	)
 	if not dst then
@@ -216,7 +216,7 @@ end
 
 function M.is_encrypted(s) return s:find(" Wrong password", 1, true) end
 
-function M.is_tar(path) return M.list_meta { "-p", tostring(path) } == "tar" end
+function M.is_tar(path) return M.list_meta { "-p-", tostring(path) } == "tar" end
 
 function M.make_item(t)
 	t = t or {}
