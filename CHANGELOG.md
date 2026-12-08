@@ -5,6 +5,22 @@
 
 ---
 
+## 📅 Versioning & CalVer Release (`26.12.08`)
+
+### 🐛 Fixes & Compatibility
+- **Preview & Plugin Runtime Fixes**:
+  - Updated `image`, `pdf`, `video`, `code`, and `zoxide` preset plugins to use `fs.cha` and `cx.active`, removing unsupported `fs.lstat`, `cx.tab`, `ya.iter`, `ya.clone`, and `<close>` calls (`yazi-plugin/preset/plugins/`).
+  - Fixed duplicate `-p` / `-p-` switch in `archive.lua` when invoking `7z` on unencrypted archives (`yazi-plugin/preset/plugins/archive.lua`).
+  - Fixed `che-archive.lua` opposite pane index resolution by using `cx.tabs.idx` instead of non-existent `cx.active_tab` (`yazi-plugin/preset/plugins/che-archive.lua`).
+  - Restored native `search --via=fd` and `search --via=rg` bindings in `keymap-default.toml` (`yazi-config/preset/keymap-default.toml`).
+- **Windows Release Packaging & WinGet**:
+  - Updated Windows release packaging in `.github/workflows/release.yml` to use `7z` and a stable `che/` folder inside `che-<tag>-<target>.zip` instead of versioned and architecture-specific subfolders.
+- **Automated Test Coverage**:
+  - Added integration tests for all preview plugins, preset compatibility, and built-in Lua UI components (`yazi-plugin/tests/preview_plugins.rs`, `yazi-plugin/tests/components.rs`).
+  - Added unit tests for config preset parsing/reshaping (`yazi-config/src/preset.rs`) and Git/legacy symlink materialization (`yazi-cli/src/package/git.rs`).
+
+---
+
 ## 📅 Versioning & CalVer Release (`26.11.21`)
 
 ### ⚡ Upstream Sync & Core Enhancements
