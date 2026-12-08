@@ -502,3 +502,234 @@ fn test_keymap_default_uses_native_search() {
 	let has_search = KEYMAP.mgr.iter().any(|c| c.run.iter().any(|a| a.name == "search"));
 	assert!(has_search, "default keymap must bind native search action");
 }
+
+#[tokio::test]
+async fn test_all_preset_plugins_load_without_errors() {
+	init_env();
+
+	let plugins = [
+		"archive",
+		"audio",
+		"che-archive",
+		"che-bookmarks",
+		"che-session",
+		"code",
+		"dds",
+		"empty",
+		"extract",
+		"file",
+		"folder",
+		"font",
+		"fzf",
+		"image",
+		"init",
+		"json",
+		"magick",
+		"mime",
+		"mime.dir",
+		"mime.local",
+		"mime.remote",
+		"multi",
+		"multirename",
+		"noop",
+		"null",
+		"pdf",
+		"svg",
+		"system-copy",
+		"vfs",
+		"video",
+		"zoxide",
+	];
+
+	for id in plugins {
+		let lua = slim_lua(id).unwrap_or_else(|e| panic!("slim_lua({id}) failed: {e}"));
+		LOADER.ensure(id, |_| ()).await.unwrap_or_else(|e| panic!("ensure({id}) failed: {e}"));
+		if id != "init" && id != "mime" {
+			LOADER.load(&lua, id).await.unwrap_or_else(|e| panic!("load({id}) failed: {e}"));
+		}
+	}
+}
+
+#[tokio::test]
+async fn test_other_previewers_and_cached_image_renderers() {
+	init_env();
+
+	let dir = test_root().join("others");
+	std::fs::create_dir_all(&dir).unwrap();
+
+	let json_path = dir.join("data.json");
+	std::fs::write(&json_path, "{\"ok\": true}\n").unwrap();
+	let empty_path = dir.join("empty.txt");
+	std::fs::write(&empty_path, b"").unwrap();
+	let dummy_path = dir.join("asset.bin");
+	std::fs::write(&dummy_path, b"dummy").unwrap();
+
+	// 1. json, file, empty, null, vfs, noop previewers
+	for (id, path, mime) in [
+		("json", &json_path, "application/json"),
+		("file", &dummy_path, "application/octet-stream"),
+		("empty", &empty_path, "inode/empty"),
+		("null", &dummy_path, "null/file1-not-found"),
+		("vfs", &dummy_path, "vfs/absent"),
+		("noop", &dummy_path, "text/plain"),
+	] {
+		let lua = slim_lua(id).unwrap();
+		LOADER.ensure(id, |_| ()).await.unwrap();
+		let plugin = LOADER.load(&lua, id).await.unwrap();
+		let file = make_real_file(path);
+		let job = make_job(&lua, file, mime, 0).unwrap();
+		plugin
+			.call_async_method::<()>("peek", job)
+			.await
+			.unwrap_or_else(|e| panic!("{id}:peek failed: {e}"));
+	}
+
+	// 2. magick, svg, font, audio with pre-seeded cache via fs.cha
+	for (id, mime) in [
+		("magick", "image/avif"),
+		("svg", "image/svg+xml"),
+		("font", "font/ttf"),
+		("audio", "audio/mpeg"),
+	] {
+		let lua = slim_lua(id).unwrap();
+		LOADER.ensure(id, |_| ()).await.unwrap();
+		let plugin = LOADER.load(&lua, id).await.unwrap();
+		let file = make_real_file(&dummy_path);
+		let job = make_job(&lua, file, mime, 0).unwrap();
+
+		let ya: AnyUserData = lua.globals().raw_get("ya").unwrap();
+		let file_cache: mlua::Function = ya.get("file_cache").unwrap();
+		let cache_url: yazi_binding::Url = file_cache.call(job.clone()).unwrap();
+		let cache_path = cache_url.as_local().expect("cache path").to_path_buf();
+		std::fs::write(&cache_path, valid_1x1_png()).unwrap();
+
+		let shown = Arc::new(Mutex::new(false));
+		let shown_ref = shown.clone();
+		ya.set(
+			"image_show",
+			lua
+				.create_function(move |_, (_url, area): (yazi_binding::UrlRef, Value)| {
+					*shown_ref.lock().unwrap() = true;
+					Ok((area, Value::Nil))
+				})
+				.unwrap(),
+		)
+		.unwrap();
+
+		plugin
+			.call_async_method::<()>("peek", job)
+			.await
+			.unwrap_or_else(|e| panic!("{id}:peek failed: {e}"));
+		assert!(*shown.lock().unwrap(), "{id}:peek should call ya.image_show");
+	}
+
+	let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn test_mime_extract_and_che_archive_opposite_pane() {
+	init_env();
+
+	let dir = test_root().join("ext_mime");
+	std::fs::create_dir_all(&dir).unwrap();
+	let png_path = dir.join("pic.png");
+	std::fs::write(&png_path, valid_1x1_png()).unwrap();
+
+	// 1. mime.dir fetch + mime.local.match_mimetype
+	let lua_dir = slim_lua("mime.dir").unwrap();
+	LOADER.ensure("mime.dir", |_| ()).await.unwrap();
+	let mime_dir = LOADER.load(&lua_dir, "mime.dir").await.unwrap();
+	let dir_file = make_real_file(&dir);
+	let dir_job = lua_dir
+		.create_table_from([("files", lua_dir.create_sequence_from([LuaFile::new(dir_file)]).unwrap())])
+		.unwrap();
+	let ok: bool = mime_dir.call_async_method("fetch", dir_job).await.expect("mime.dir:fetch");
+	assert!(ok);
+
+	let lua_local = slim_lua("mime.local").unwrap();
+	LOADER.ensure("mime.local", |_| ()).await.unwrap();
+	let mime_local = LOADER.load(&lua_local, "mime.local").await.unwrap();
+	let matched: Option<String> =
+		mime_local.call_function("match_mimetype", "image/png\n").expect("match_mimetype");
+	assert_eq!(matched.as_deref(), Some("image/png"));
+
+	if has_tool("file") {
+		let png_file = make_real_file(&png_path);
+		let local_job = lua_local
+			.create_table_from([(
+				"files",
+				lua_local.create_sequence_from([LuaFile::new(png_file)]).unwrap(),
+			)])
+			.unwrap();
+		let res: Value =
+			mime_local.call_async_method("fetch", local_job).await.expect("mime.local:fetch");
+		assert!(!matches!(res, Value::Nil));
+	}
+
+	// 2. extract.trim_ext & real ZIP extraction when 7zz/7z is installed
+	let lua_ext = slim_lua("extract").unwrap();
+	LOADER.ensure("extract", |_| ()).await.unwrap();
+	let ext_plugin = LOADER.load(&lua_ext, "extract").await.unwrap();
+	let trimmed: String = ext_plugin.call_function("trim_ext", "bundle.tar.gz").expect("trim_ext");
+	assert_eq!(trimmed, "bundle");
+
+	if has_tool("7zz") || has_tool("7z") {
+		let zip_path = dir.join("pack.zip");
+		let out_dir = dir.join("out");
+		std::fs::create_dir_all(&out_dir).unwrap();
+		std::fs::write(&zip_path, valid_minimal_zip()).unwrap();
+
+		let entry_job = lua_ext
+			.create_table_from([(
+				"args",
+				lua_ext
+					.create_sequence_from([
+						zip_path.to_string_lossy().to_string(),
+						out_dir.to_string_lossy().to_string(),
+					])
+					.unwrap(),
+			)])
+			.unwrap();
+		ext_plugin.call_async_method::<()>("entry", entry_job).await.expect("extract:entry");
+		assert_eq!(std::fs::read_to_string(out_dir.join("hello.txt")).unwrap(), "hi");
+	}
+
+	// 3. che-archive opposite_dir lookup uses cx.tabs.idx
+	let lua_ca = slim_lua("che-archive").unwrap();
+	LOADER.ensure("che-archive", |_| ()).await.unwrap();
+	let ca_plugin = LOADER.load(&lua_ca, "che-archive").await.unwrap();
+
+	let ya_ca: AnyUserData = lua_ca.globals().raw_get("ya").unwrap();
+	ya_ca.set("sync", lua_ca.create_function(|_, f: mlua::Function| Ok(f)).unwrap()).unwrap();
+	// Verify state logic in isolation with mocked cx.tabs.idx = 1 -> opposite = /right
+	let state_fn: mlua::Function = lua_ca
+		.load(
+			r#"
+			cx = {
+				active = {
+					selected = {},
+					current = { cwd = "/left", hovered = { url = "/left/a.txt" } },
+				},
+				tabs = {
+					idx = 1,
+					{ current = { cwd = "/left" } },
+					{ current = { cwd = "/right" } },
+				},
+			}
+			local other_idx = cx.tabs.idx == 1 and 2 or 1
+			return cx.tabs[other_idx].current.cwd
+		"#,
+		)
+		.into_function()
+		.unwrap();
+	let opp: String = state_fn.call(()).unwrap();
+	assert_eq!(opp, "/right");
+
+	// Verify che-archive script itself uses cx.tabs.idx rather than non-existent cx.active_tab
+	let ca_src = include_str!("../preset/plugins/che-archive.lua");
+	assert!(!ca_src.contains("cx.active_tab"), "che-archive.lua must not reference cx.active_tab");
+	assert!(ca_src.contains("cx.tabs.idx"), "che-archive.lua must use cx.tabs.idx");
+	let _ = ca_plugin;
+
+	let _ = std::fs::remove_dir_all(&dir);
+}

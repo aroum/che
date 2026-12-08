@@ -117,3 +117,87 @@ impl Git {
 		Ok(())
 	}
 }
+
+#[cfg(test)]
+mod tests {
+	use std::process::Command as StdCommand;
+
+	use super::Git;
+
+	#[tokio::test]
+	async fn test_materialize_git_and_legacy_symlinks() {
+		let root = std::env::temp_dir().join(format!("che-git-symlink-test-{}", std::process::id()));
+		let _ = std::fs::remove_dir_all(&root);
+		std::fs::create_dir_all(&root).unwrap();
+
+		let run_git = |args: &[&str]| {
+			let status = StdCommand::new("git")
+				.args(args)
+				.current_dir(&root)
+				.status()
+				.expect("run git");
+			assert!(status.success(), "git {args:?} failed");
+		};
+
+		run_git(&["init", "-q"]);
+		std::fs::write(root.join("target.txt"), b"hello symlink").unwrap();
+		run_git(&["add", "target.txt"]);
+
+		let hash_out = StdCommand::new("git")
+			.args(["hash-object", "-w", "--stdin"])
+			.current_dir(&root)
+			.stdin(std::process::Stdio::piped())
+			.stdout(std::process::Stdio::piped())
+			.spawn()
+			.and_then(|mut child| {
+				use std::io::Write;
+				child.stdin.take().unwrap().write_all(b"target.txt").unwrap();
+				child.wait_with_output()
+			})
+			.expect("hash-object");
+		assert!(hash_out.status.success());
+		let oid = String::from_utf8(hash_out.stdout).unwrap().trim().to_string();
+
+		// Register a mode-120000 symlink entry in git index
+		run_git(&["update-index", "--add", "--cacheinfo", &format!("120000,{oid},plain_link.txt")]);
+		std::fs::write(root.join("plain_link.txt"), b"target.txt").unwrap();
+
+		Git::materialize(&root).await.expect("materialize plain link");
+		assert_eq!(std::fs::read_to_string(root.join("plain_link.txt")).unwrap(), "hello symlink");
+
+		let _ = std::fs::remove_dir_all(&root);
+
+		#[cfg(unix)]
+		{
+			let legacy_root =
+				std::env::temp_dir().join(format!("che-git-legacy-symlink-test-{}", std::process::id()));
+			let _ = std::fs::remove_dir_all(&legacy_root);
+			std::fs::create_dir_all(&legacy_root).unwrap();
+
+			let run_legacy_git = |args: &[&str]| {
+				let status = StdCommand::new("git")
+					.args(args)
+					.current_dir(&legacy_root)
+					.status()
+					.expect("run git");
+				assert!(status.success(), "git {args:?} failed");
+			};
+
+			run_legacy_git(&["init", "-q"]);
+			std::fs::write(legacy_root.join("target.txt"), b"hello symlink").unwrap();
+			run_legacy_git(&["add", "target.txt"]);
+			run_legacy_git(&["update-index", "--add", "--cacheinfo", &format!("120000,{oid},os_link.txt")]);
+			std::os::unix::fs::symlink("target.txt", legacy_root.join("os_link.txt")).unwrap();
+
+			Git::materialize(&legacy_root).await.expect("materialize legacy os symlink");
+			let meta = std::fs::symlink_metadata(legacy_root.join("os_link.txt")).unwrap();
+			assert!(!meta.file_type().is_symlink(), "legacy symlink should be replaced with file copy");
+			assert_eq!(
+				std::fs::read_to_string(legacy_root.join("os_link.txt")).unwrap(),
+				"hello symlink"
+			);
+
+			let _ = std::fs::remove_dir_all(&legacy_root);
+		}
+	}
+}
