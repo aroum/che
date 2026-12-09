@@ -5,7 +5,7 @@
 
 ---
 
-## 📅 Versioning & CalVer Release (`26.12.08`)
+## 📅 Versioning & CalVer Release (`26.12.09`)
 
 ### 🐛 Fixes & Compatibility
 - **Preview & Plugin Runtime Fixes**:
