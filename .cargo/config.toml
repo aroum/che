@@ -14,3 +14,9 @@ JEMALLOC_SYS_WITH_MALLOC_CONF = "narenas:1"
 
 [target.aarch64-apple-darwin]
 rustflags = [ "-Ctarget-cpu=apple-m1" ]
+
+[target.x86_64-pc-windows-msvc]
+rustflags = [ "-Ctarget-feature=+crt-static" ]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = [ "-Ctarget-feature=+crt-static" ]

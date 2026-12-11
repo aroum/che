@@ -5,6 +5,13 @@
 
 ---
 
+## 📅 Versioning & CalVer Release (`26.12.11`)
+
+### 🐛 Fixes & Packaging
+- **Windows Static CRT Linking**: Enabled `-Ctarget-feature=+crt-static` for `x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc` in `.cargo/config.toml` so `che.exe` and `ch.exe` run on clean Windows environments without requiring `VCRUNTIME140.dll`.
+
+---
+
 ## 📅 Versioning & CalVer Release (`26.12.09`)
 
 ### 🐛 Fixes & Compatibility
