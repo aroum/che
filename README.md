@@ -190,8 +190,8 @@ overwrite_dialog = true
 | **`Ctrl+W o`**                  | `dual_toggle`         | Toggle between dual-pane and single-pane modes |
 | **`Ctrl+W p`**                  | `preview_toggle`      | Toggle preview pane visibility                 |
 | **`=`**                         | `sync_pane`           | Synchronize opposite pane CWD with active pane |
-| **`F5`** / **`Shift+F5`**       | `copy_to`             | Copy selected items to opposite pane           |
-| **`F6`** / **`Shift+F6`**       | `move_to`             | Move selected items to opposite pane           |
+| **`F5`** / **`Shift+F5`**       | `copy_to`             | Copy selected items to opposite pane (`--force`, `--hovered`) |
+| **`F6`** / **`Shift+F6`**       | `move_to`             | Move selected items to opposite pane (`--force`, `--hovered`) |
 
 ### New Features & Jump Mode
 
@@ -217,6 +217,171 @@ You can customize **che** behavior by adding configuration options to `~/.config
 # When width is below this value, che automatically falls back to single-pane mode.
 # In narrow mode, press Ctrl+Q to toggle full-screen preview.
 dual_pane_min_width = 80
+```
+
+### Example `keymap.toml` (Built-in Non-Plugin Bindings)
+
+A complete example of built-in (non-plugin) keybindings you can place in `~/.config/che/keymap.toml`:
+
+```toml
+# ── Dual-pane navigation ──────────────────────────────────────────────────────
+
+# Switch focus between left and right panes
+[[mgr.prepend_keymap]]
+on   = "<Tab>"
+run  = "pane_switch"
+desc = "Switch focus between left and right panes"
+
+# Switch focus between left and right panes (reverse)
+[[mgr.prepend_keymap]]
+on   = "<S-Tab>"
+run  = "pane_switch"
+desc = "Switch focus between left and right panes (reverse)"
+
+# Close the current tab, or quit if it is the last tab
+[[mgr.prepend_keymap]]
+on   = "<C-w>"
+run  = "close"
+desc = "Close the current tab, or quit if it's last"
+
+# Switch to next / previous tab
+[[mgr.prepend_keymap]]
+on   = "<C-Tab>"
+run  = "tab_switch 1 --relative"
+desc = "Switch to next tab"
+
+[[mgr.prepend_keymap]]
+on   = "<C-S-Tab>"
+run  = "tab_switch -1 --relative"
+desc = "Switch to previous tab"
+
+# Focus left / right pane directly (legacy, conflicts with <C-w> close above)
+[[mgr.prepend_keymap]]
+on   = [ "<C-w>", "h" ]
+run  = "pane_focus --left"
+desc = "Focus left pane (legacy, conflicts with close)"
+
+[[mgr.prepend_keymap]]
+on   = [ "<C-w>", "l" ]
+run  = "pane_focus --right"
+desc = "Focus right pane (legacy, conflicts with close)"
+
+# Toggle between dual-pane and single-pane modes (legacy)
+[[mgr.prepend_keymap]]
+on   = [ "<C-w>", "o" ]
+run  = "dual_toggle"
+desc = "Toggle between dual-pane and single-pane modes (legacy)"
+
+# Toggle preview pane visibility (legacy)
+[[mgr.prepend_keymap]]
+on   = [ "<C-w>", "p" ]
+run  = "preview_toggle"
+desc = "Toggle preview pane visibility (legacy)"
+
+# Synchronize opposite pane working directory with the active pane
+[[mgr.prepend_keymap]]
+on   = "="
+run  = "sync_pane"
+desc = "Synchronize opposite pane CWD with active pane"
+
+# ── Selection keybindings ─────────────────────────────────────────────────────
+
+# Space toggles selection state without moving the cursor
+[[mgr.prepend_keymap]]
+on   = "<Space>"
+run  = "toggle"
+desc = "Toggle selection state of current item without moving cursor"
+
+# Shift+Down toggles selection state and moves the cursor down
+[[mgr.prepend_keymap]]
+on   = "<S-Down>"
+run  = [ "toggle", "arrow 1" ]
+desc = "Toggle selection and move down"
+
+# Shift+Up toggles selection state and moves the cursor up
+[[mgr.prepend_keymap]]
+on   = "<S-Up>"
+run  = [ "toggle", "arrow -1" ]
+desc = "Toggle selection and move up"
+
+# ── Cross-pane copy / move (MC-style F5/F6) ───────────────────────────────────
+
+# Copy / move selected items (or hovered if none selected) to the opposite pane
+[[mgr.prepend_keymap]]
+on   = "<F5>"
+run  = "copy_to"
+desc = "Copy selected items to opposite pane"
+
+[[mgr.prepend_keymap]]
+on   = "<S-F5>"
+run  = "copy_to --force"
+desc = "Copy selected items to opposite pane (overwrite)"
+
+[[mgr.prepend_keymap]]
+on   = "<F6>"
+run  = "move_to"
+desc = "Move selected items to opposite pane"
+
+[[mgr.prepend_keymap]]
+on   = "<S-F6>"
+run  = "move_to --force"
+desc = "Move selected items to opposite pane (overwrite)"
+
+# Copy / move only the hovered item, ignoring and preserving marked files
+# [[mgr.prepend_keymap]]
+# on   = "<C-A-F5>"
+# run  = "copy_to --hovered"
+# desc = "Copy only hovered item to opposite pane"
+#
+# [[mgr.prepend_keymap]]
+# on   = "<C-A-F6>"
+# run  = "move_to --hovered"
+# desc = "Move only hovered item to opposite pane"
+
+# ── Jump mode ─────────────────────────────────────────────────────────────────
+
+# Toggle letter jump navigation mode (JUMP)
+[[mgr.prepend_keymap]]
+on   = "<C-j>"
+run  = "jump_mode"
+desc = "Toggle letter jump navigation mode (JUMP)"
+
+# ── Disks / volumes ───────────────────────────────────────────────────────────
+
+# Open cross-platform disk and mounted volume selection picker
+[[mgr.prepend_keymap]]
+on   = [ "g", "m" ]
+run  = "disks"
+desc = "Open disk and volume selection picker"
+
+# ── File comments (descript.ion) ──────────────────────────────────────────────
+
+# Add or edit file comments stored in descript.ion
+[[mgr.prepend_keymap]]
+on   = [ "c", "m" ]
+run  = "comment"
+desc = "Add / edit file comment (descript.ion)"
+
+# ── Linemodes ─────────────────────────────────────────────────────────────────
+
+# Switch file list linemode to commander or adaptive layout
+[[mgr.prepend_keymap]]
+on   = [ "m", "c" ]
+run  = "linemode commander"
+desc = "Linemode: commander"
+
+[[mgr.prepend_keymap]]
+on   = [ "m", "a" ]
+run  = "linemode adaptive"
+desc = "Linemode: adaptive"
+
+# ── Filter ────────────────────────────────────────────────────────────────────
+
+# Filter files in the current directory with smart case matching
+[[mgr.prepend_keymap]]
+on   = "F"
+run  = "filter --smart"
+desc = "Filter files in directory"
 ```
 
 ### Batch Multi-Rename TUI (`multirename`)

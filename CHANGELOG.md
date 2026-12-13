@@ -5,6 +5,14 @@
 
 ---
 
+## 📅 Unreleased
+
+### ✨ Features
+- **Cross-Pane `--hovered` Flag**: Added `--hovered` option to `copy_to` and `move_to` (`yazi-parser/src/mgr/`, `yazi-actor/src/mgr/`) so keybindings can copy or move strictly the hovered item while ignoring and preserving existing selections.  Forwarded `--hovered` across overwrite confirmation relays and skipped `is_upparent` entries.
+- **Documentation**: Added a commented example `keymap.toml` covering built-in non-plugin keybindings to `README.md`.
+
+---
+
 ## 📅 Versioning & CalVer Release (`26.12.13`)
 
 ### 🐛 Fixes & Packaging
