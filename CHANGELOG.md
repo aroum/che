@@ -5,6 +5,13 @@
 
 ---
 
+## 📅 Versioning & CalVer Release (`26.12.13`)
+
+### 🐛 Fixes & Packaging
+- **Flat Windows Release Archive**: Packaged `che.exe`, `ch.exe`, `README.md`, `LICENSE`, and `CHANGELOG.md` directly at the root of Windows release `.zip` archives in `.github/workflows/release.yml` to avoid WinGet validator nested-path issues.
+
+---
+
 ## 📅 Versioning & CalVer Release (`26.12.11`)
 
 ### 🐛 Fixes & Packaging

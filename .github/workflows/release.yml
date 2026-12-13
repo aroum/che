@@ -70,11 +70,10 @@ jobs:
         run: |
           TAG_NAME="${GITHUB_REF#refs/tags/}"
           ARCHIVE_NAME="che-${TAG_NAME}-${{ matrix.target }}"
-          mkdir -p che
-          cp "target/${{ matrix.target }}/release/che.exe" che/
-          cp "target/${{ matrix.target }}/release/ch.exe" che/
-          cp README.md LICENSE CHANGELOG.md che/
-          7z a -tzip "${ARCHIVE_NAME}.zip" che
+          7z a -tzip "${ARCHIVE_NAME}.zip" \
+            "target/${{ matrix.target }}/release/che.exe" \
+            "target/${{ matrix.target }}/release/ch.exe" \
+            README.md LICENSE CHANGELOG.md
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
