@@ -362,19 +362,6 @@ on   = [ "c", "m" ]
 run  = "comment"
 desc = "Add / edit file comment (descript.ion)"
 
-# ── Linemodes ─────────────────────────────────────────────────────────────────
-
-# Switch file list linemode to commander or adaptive layout
-[[mgr.prepend_keymap]]
-on   = [ "m", "c" ]
-run  = "linemode commander"
-desc = "Linemode: commander"
-
-[[mgr.prepend_keymap]]
-on   = [ "m", "a" ]
-run  = "linemode adaptive"
-desc = "Linemode: adaptive"
-
 # ── Filter ────────────────────────────────────────────────────────────────────
 
 # Filter files in the current directory with smart case matching
