@@ -19,8 +19,17 @@ impl Actor for MoveTo {
 	fn act(cx: &mut Ctx, opt: Self::Options) -> Result<Data> {
 		act!(mgr:escape_visual, cx)?;
 
-		let yanked =
-			Yanked::new(true, cx.tab().selected_or_hovered().cloned().map(UrlBufCov).collect());
+		let urls = if opt.hovered {
+			cx.tab()
+				.hovered()
+				.filter(|f| !f.is_upparent)
+				.map(|f| UrlBufCov(f.url_owned()))
+				.into_iter()
+				.collect()
+		} else {
+			cx.tab().selected_or_hovered().cloned().map(UrlBufCov).collect()
+		};
+		let yanked = Yanked::new(true, urls);
 		if yanked.is_empty() {
 			succ!();
 		}
@@ -35,11 +44,14 @@ impl Actor for MoveTo {
 		if opt.force {
 			cx.core.tasks.file_cut(&yanked, &dest, true);
 			cx.mgr.undo.push(UndoOp::Move { pairs: vec![], overwritten: vec![] });
-			act!(mgr:escape_select, cx)?;
-			act!(mgr:unyank, cx)?;
+			if !opt.hovered {
+				act!(mgr:escape_select, cx)?;
+				act!(mgr:unyank, cx)?;
+			}
 			succ!();
 		}
 
+		let hovered = opt.hovered;
 		tokio::spawn(async move {
 			for u in yanked.iter() {
 				if let Some(Ok(to)) = u.name().map(|n| dest.try_join(n)) {
@@ -52,7 +64,7 @@ impl Actor for MoveTo {
 				}
 			}
 
-			emit!(Call(relay!(mgr:move_to).with("force", true)));
+			emit!(Call(relay!(mgr:move_to).with("force", true).with("hovered", hovered)));
 		});
 
 		succ!()
